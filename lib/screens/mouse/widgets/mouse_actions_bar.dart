@@ -26,9 +26,9 @@ class MouseActionsBar extends StatelessWidget {
             onTapUp: onLeftUp,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         MouseButtonWidget(width: 44, onTap: onMiddle),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         Expanded(
           child: MouseButtonWidget(onTap: onRight),
         ),
