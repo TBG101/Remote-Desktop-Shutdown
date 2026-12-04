@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:nsd/nsd.dart';
 import 'package:remote_shutdown_desktop/core/model/r_desk_host.dart';
 
@@ -26,7 +27,18 @@ class DiscoveryService {
         final ip = service.addresses?.firstOrNull?.address;
         final port = service.port;
         if (ip == null || port == null) return;
-        _found[name] = RdeskHost(name, ip, port);
+
+        final rawTransferPort = service.txt?['transfer_port'];
+        final transferPort = rawTransferPort != null
+            ? int.tryParse(utf8.decode(rawTransferPort, allowMalformed: true))
+            : null;
+
+        _found[name] = RdeskHost(
+          name,
+          ip,
+          port,
+          transferPort: transferPort,
+        );
       } else {
         _found.remove(name);
       }

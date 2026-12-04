@@ -8,12 +8,14 @@ class MouseHeader extends StatelessWidget {
     super.key,
     required this.address,
     required this.onBack,
+    this.onSendFiles,
     required this.onReboot,
     required this.onShutdown,
   });
 
   final String address;
   final VoidCallback onBack;
+  final VoidCallback? onSendFiles;
   final VoidCallback onReboot;
   final VoidCallback onShutdown;
 
@@ -52,6 +54,16 @@ class MouseHeader extends StatelessWidget {
             ],
           ),
         ),
+        if (onSendFiles != null) ...[
+          const SizedBox(width: 8),
+          RoundIconButton(
+            icon: Icons.upload_file_rounded,
+            onPressed: onSendFiles!,
+            tooltip: 'Send files',
+            foreground: AppColors.textPrimary,
+            background: AppColors.surfaceHigh,
+          ),
+        ],
         const SizedBox(width: 8),
         RoundIconButton(
           icon: Icons.restart_alt_rounded,

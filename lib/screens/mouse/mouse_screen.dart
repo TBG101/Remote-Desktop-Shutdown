@@ -1,14 +1,19 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:remote_shutdown_desktop/core/model/r_desk_host.dart';
 import 'package:remote_shutdown_desktop/core/network/protocol.dart';
 import 'package:remote_shutdown_desktop/core/network/remote_client.dart';
+import 'package:remote_shutdown_desktop/core/network/transfer_service.dart';
 import 'package:remote_shutdown_desktop/core/theme/app_colors.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/media_control_bar.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/mouse_actions_bar.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/mouse_header.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/scroll_strip.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/touchpad.dart';
+import 'package:remote_shutdown_desktop/screens/mouse/widgets/transfer_progress_dialog.dart';
 
 class MouseScreen extends StatefulWidget {
   final RdeskHost host;
@@ -24,6 +29,7 @@ class _MouseScreenState extends State<MouseScreen> {
   static const double _scrollSensitivity = 1.0;
 
   late final RemoteClient remoteClient;
+  late final TransferService transferService;
 
   // Fractional movement is accumulated so slow, small drags are not lost
   // to rounding.
@@ -37,10 +43,12 @@ class _MouseScreenState extends State<MouseScreen> {
     super.initState();
     remoteClient = RemoteClient(host: widget.host.address);
     remoteClient.connect();
+    transferService = TransferService();
   }
 
   @override
   void dispose() {
+    transferService.dispose();
     remoteClient.dispose();
     super.dispose();
   }
@@ -61,6 +69,48 @@ class _MouseScreenState extends State<MouseScreen> {
   void _sendVolume(VolumeAction action) {
     HapticFeedback.selectionClick();
     _send(Command.volume, Protocol.volume(action));
+  }
+
+  Future<void> _sendFiles() async {
+    HapticFeedback.selectionClick();
+    final result = await FilePicker.platform.pickFiles(allowMultiple: true);
+    if (result == null || result.files.isEmpty || !mounted) return;
+
+    final files = result.files;
+    final totalBytes = files.fold<int>(0, (sum, f) => sum + f.size);
+    final progressNotifier = ValueNotifier<TransferProgress>(
+      TransferProgress(
+        status: TransferStatus.preparing,
+        totalFiles: files.length,
+        completedFiles: 0,
+        currentFileName: files.first.name,
+        bytesSent: 0,
+        totalBytes: totalBytes,
+      ),
+    );
+
+    unawaited(
+      transferService.sendFiles(
+        host: widget.host,
+        files: files,
+        onProgress: (p) {
+          if (mounted) progressNotifier.value = p;
+        },
+      ),
+    );
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => TransferProgressDialog(
+        progressNotifier: progressNotifier,
+        onCancel: () {
+          transferService.cancel();
+        },
+      ),
+    );
+
+    progressNotifier.dispose();
   }
 
   Future<void> _confirmShutdown() async {
@@ -183,6 +233,9 @@ class _MouseScreenState extends State<MouseScreen> {
                 MouseHeader(
                   address: widget.host.address,
                   onBack: () => Navigator.pop(context),
+                  onSendFiles: widget.host.transferPort != null
+                      ? _sendFiles
+                      : null,
                   onReboot: _confirmReboot,
                   onShutdown: _confirmShutdown,
                 ),
