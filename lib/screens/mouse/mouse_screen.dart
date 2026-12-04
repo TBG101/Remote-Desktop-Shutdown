@@ -97,6 +97,40 @@ class _MouseScreenState extends State<MouseScreen> {
     }
   }
 
+  Future<void> _confirmReboot() async {
+    HapticFeedback.mediumImpact();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.restart_alt_rounded, size: 32),
+        title: const Text('Reboot PC?'),
+        content: Text(
+          '${widget.host.address} will be restarted.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.spaceEvenly,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.warning,
+              foregroundColor: AppColors.background,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reboot'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      _send(Command.reboot);
+    }
+  }
+
   void _onTouchpadMove(DragUpdateDetails details) {
     _moveRemX += details.delta.dx * _pointerSensitivity;
     _moveRemY += details.delta.dy * _pointerSensitivity;
@@ -149,6 +183,7 @@ class _MouseScreenState extends State<MouseScreen> {
                 MouseHeader(
                   address: widget.host.address,
                   onBack: () => Navigator.pop(context),
+                  onReboot: _confirmReboot,
                   onShutdown: _confirmShutdown,
                 ),
                 const SizedBox(height: 10),

@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:remote_shutdown_desktop/core/theme/app_colors.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/round_icon_button.dart';
 
-/// Back button, connected host label and shutdown action.
+/// Back button, connected host label, reboot and shutdown actions.
 class MouseHeader extends StatelessWidget {
   const MouseHeader({
     super.key,
     required this.address,
     required this.onBack,
+    required this.onReboot,
     required this.onShutdown,
   });
 
   final String address;
   final VoidCallback onBack;
+  final VoidCallback onReboot;
   final VoidCallback onShutdown;
 
   @override
@@ -50,6 +52,15 @@ class MouseHeader extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(width: 8),
+        RoundIconButton(
+          icon: Icons.restart_alt_rounded,
+          onPressed: onReboot,
+          tooltip: 'Reboot',
+          foreground: AppColors.warning,
+          background: AppColors.warning.withValues(alpha: 0.14),
+        ),
+        const SizedBox(width: 8),
         RoundIconButton(
           icon: Icons.power_settings_new_rounded,
           onPressed: onShutdown,

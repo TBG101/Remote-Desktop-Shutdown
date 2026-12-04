@@ -32,6 +32,9 @@ abstract final class AppColors {
   /// Destructive actions.
   static const danger = Color(0xFFFF5252); // redAccent
 
+  /// Warning / caution actions (e.g. reboot).
+  static const warning = Color(0xFFFFAB40); // orangeAccent
+
   /// Mouse button body.
   static const mouseButton = Color(0xFF424242); // grey[800]
 }

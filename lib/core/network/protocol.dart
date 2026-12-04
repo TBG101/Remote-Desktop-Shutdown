@@ -9,7 +9,8 @@ enum Command {
   mouseClick(0x04),
   mouseScroll(0x05),
   volume(0x06),
-  media(0x07);
+  media(0x07),
+  reboot(0x08);
 
   const Command(this.id);
 
