@@ -9,6 +9,8 @@ class MouseHeader extends StatelessWidget {
     required this.address,
     required this.onBack,
     this.onSendFiles,
+    this.onToggleKeyboard,
+    this.keyboardOpen = false,
     required this.onReboot,
     required this.onShutdown,
   });
@@ -16,6 +18,8 @@ class MouseHeader extends StatelessWidget {
   final String address;
   final VoidCallback onBack;
   final VoidCallback? onSendFiles;
+  final VoidCallback? onToggleKeyboard;
+  final bool keyboardOpen;
   final VoidCallback onReboot;
   final VoidCallback onShutdown;
 
@@ -54,6 +58,20 @@ class MouseHeader extends StatelessWidget {
             ],
           ),
         ),
+        if (onToggleKeyboard != null) ...[
+          const SizedBox(width: 8),
+          RoundIconButton(
+            icon: keyboardOpen
+                ? Icons.keyboard_hide_rounded
+                : Icons.keyboard_rounded,
+            onPressed: onToggleKeyboard!,
+            tooltip: keyboardOpen ? 'Hide keyboard' : 'Show keyboard',
+            foreground: keyboardOpen ? AppColors.success : AppColors.textPrimary,
+            background: keyboardOpen
+                ? AppColors.success.withValues(alpha: 0.14)
+                : AppColors.surfaceHigh,
+          ),
+        ],
         if (onSendFiles != null) ...[
           const SizedBox(width: 8),
           RoundIconButton(
