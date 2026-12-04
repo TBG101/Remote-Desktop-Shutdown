@@ -8,6 +8,7 @@ import 'package:remote_shutdown_desktop/core/network/protocol.dart';
 import 'package:remote_shutdown_desktop/core/network/remote_client.dart';
 import 'package:remote_shutdown_desktop/core/network/transfer_service.dart';
 import 'package:remote_shutdown_desktop/core/theme/app_colors.dart';
+import 'package:remote_shutdown_desktop/screens/mouse/widgets/keyboard_accessory_bar.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/media_control_bar.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/mouse_actions_bar.dart';
 import 'package:remote_shutdown_desktop/screens/mouse/widgets/mouse_header.dart';
@@ -27,9 +28,15 @@ class MouseScreen extends StatefulWidget {
 class _MouseScreenState extends State<MouseScreen> {
   static const double _pointerSensitivity = 1.4;
   static const double _scrollSensitivity = 1.0;
+  static const String _sentinel = '\u200B';
 
   late final RemoteClient remoteClient;
   late final TransferService transferService;
+  late final TextEditingController _keyboardController;
+  late final FocusNode _keyboardFocusNode;
+
+  bool _keyboardOpen = false;
+  final Set<KeyModifier> _activeModifiers = {};
 
   // Fractional movement is accumulated so slow, small drags are not lost
   // to rounding.
@@ -44,10 +51,14 @@ class _MouseScreenState extends State<MouseScreen> {
     remoteClient = RemoteClient(host: widget.host.address);
     remoteClient.connect();
     transferService = TransferService();
+    _keyboardController = TextEditingController(text: _sentinel);
+    _keyboardFocusNode = FocusNode();
   }
 
   @override
   void dispose() {
+    _keyboardController.dispose();
+    _keyboardFocusNode.dispose();
     transferService.dispose();
     remoteClient.dispose();
     super.dispose();
@@ -69,6 +80,99 @@ class _MouseScreenState extends State<MouseScreen> {
   void _sendVolume(VolumeAction action) {
     HapticFeedback.selectionClick();
     _send(Command.volume, Protocol.volume(action));
+  }
+
+  void _resetKeyboardSentinel() {
+    _keyboardController.value = const TextEditingValue(
+      text: _sentinel,
+      selection: TextSelection.collapsed(offset: 1),
+    );
+  }
+
+  void _toggleKeyboard() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _keyboardOpen = !_keyboardOpen;
+      if (!_keyboardOpen) {
+        _activeModifiers.clear();
+      }
+    });
+
+    if (_keyboardOpen) {
+      _resetKeyboardSentinel();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _keyboardFocusNode.requestFocus();
+        SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+      });
+    } else {
+      _keyboardFocusNode.unfocus();
+    }
+  }
+
+  void _toggleModifier(KeyModifier modifier) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_activeModifiers.contains(modifier)) {
+        _activeModifiers.remove(modifier);
+      } else {
+        _activeModifiers.add(modifier);
+      }
+    });
+  }
+
+  void _sendSpecialKey(RemoteKey key) {
+    HapticFeedback.selectionClick();
+    final modifiers = _activeModifiers.toList();
+    _send(
+      Command.keyEvent,
+      Protocol.keyEvent(key, modifiers: modifiers),
+    );
+    if (_activeModifiers.isNotEmpty) {
+      setState(_activeModifiers.clear);
+    }
+  }
+
+  void _onKeyboardTextChanged(String value) {
+    if (value.isEmpty) {
+      _sendSpecialKey(RemoteKey.backspace);
+      _resetKeyboardSentinel();
+      return;
+    }
+
+    final typed = value.startsWith(_sentinel)
+        ? value.substring(1)
+        : value.replaceAll(_sentinel, '');
+
+    if (typed.isEmpty) {
+      _resetKeyboardSentinel();
+      return;
+    }
+
+    if (_activeModifiers.isNotEmpty && typed.runes.length == 1) {
+      final modifiers = _activeModifiers.toList();
+      _send(
+        Command.keyEvent,
+        Protocol.keyEvent(
+          RemoteKey.char,
+          char: typed,
+          modifiers: modifiers,
+        ),
+      );
+      setState(_activeModifiers.clear);
+    } else {
+      final parts = typed.split('\n');
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].isNotEmpty) {
+          _send(Command.keyText, Protocol.keyText(parts[i]));
+        }
+        if (i < parts.length - 1) {
+          _send(Command.keyEvent, Protocol.keyEvent(RemoteKey.returnKey));
+        }
+      }
+    }
+
+    _resetKeyboardSentinel();
   }
 
   Future<void> _sendFiles() async {
@@ -233,6 +337,8 @@ class _MouseScreenState extends State<MouseScreen> {
                 MouseHeader(
                   address: widget.host.address,
                   onBack: () => Navigator.pop(context),
+                  onToggleKeyboard: _toggleKeyboard,
+                  keyboardOpen: _keyboardOpen,
                   onSendFiles: widget.host.transferPort != null
                       ? _sendFiles
                       : null,
@@ -283,7 +389,35 @@ class _MouseScreenState extends State<MouseScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                MouseActionsBar(
+                if (_keyboardOpen) ...[
+                  SizedBox(
+                    width: 1,
+                    height: 1,
+                    child: Opacity(
+                      opacity: 0,
+                      child: TextField(
+                        controller: _keyboardController,
+                        focusNode: _keyboardFocusNode,
+                        autocorrect: false,
+                        enableSuggestions: true,
+                        textInputAction: TextInputAction.send,
+                        onChanged: _onKeyboardTextChanged,
+                        onSubmitted: (_) {
+                          _sendSpecialKey(RemoteKey.returnKey);
+                          _resetKeyboardSentinel();
+                          _keyboardFocusNode.requestFocus();
+                        },
+                      ),
+                    ),
+                  ),
+                  KeyboardAccessoryBar(
+                    activeModifiers: _activeModifiers,
+                    onToggleModifier: _toggleModifier,
+                    onKey: _sendSpecialKey,
+                    onClose: _toggleKeyboard,
+                  ),
+                ] else
+                  MouseActionsBar(
                   onLeftDown: () {
                     HapticFeedback.lightImpact();
                     _send(
